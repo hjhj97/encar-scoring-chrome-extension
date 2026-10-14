@@ -2,7 +2,7 @@
  * 엔카 품질 점수 - Background Service Worker
  */
 
-importScripts('constants.js', 'openai.js');
+importScripts('constants.js', 'openai.js', 'recent-listings-data.js');
 
 const SOLD_OUT_URL = 'https://www.encar.com/dc/dc_carsearchpop.do';
 const SOLD_OUT_PAGE_SIZE = 20;

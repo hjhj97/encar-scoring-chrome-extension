@@ -1,0 +1,196 @@
+/* 홈 전용 UI: 기존 엔카 요소/점수 툴팁에는 적용하지 않는다. */
+#encar-recent-root {
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #20232b;
+}
+#encar-recent-root * { box-sizing: border-box; }
+#encar-recent-root button { font: inherit; cursor: pointer; }
+#encar-recent-root button:disabled { opacity: .55; cursor: default; }
+#encar-recent-root button:focus-visible,
+#encar-recent-root a:focus-visible { outline: 3px solid #2782de; outline-offset: 3px; }
+#encar-recent-root .encar-recent-launch {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  z-index: 2147483000;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 18px;
+  border: 1px solid #d92031;
+  border-radius: 999px;
+  background: #e62436;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 16px #0003;
+}
+#encar-recent-root .encar-recent-launch:hover { background: #c91c2c; }
+#encar-recent-root .encar-recent-new {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #fff;
+  color: #d92031;
+  font-size: 12px;
+}
+#encar-recent-root .encar-recent-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(1560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e4e6eb;
+  border-radius: 18px;
+  background: #f7f8fa;
+  color: #20232b;
+  box-shadow: 0 16px 64px #0004;
+  overflow-y: auto;
+}
+#encar-recent-root .encar-recent-dialog::backdrop { background: #11182780; }
+#encar-recent-root .encar-recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid #e4e6eb;
+  background: #fff;
+}
+#encar-recent-root h2 { margin: 0; font-size: 22px; font-weight: 750; color: #20232b; }
+#encar-recent-root p { margin: 0; }
+#encar-recent-root .encar-recent-header p { margin-top: 5px; color: #737986; font-size: 12px; }
+#encar-recent-root .encar-recent-close { border: 0; background: transparent; color: #737986; font-size: 30px; padding: 0 8px; }
+#encar-recent-root .encar-recent-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 18px 24px 8px; }
+#encar-recent-root .encar-recent-count { font-size: 16px; }
+#encar-recent-root .encar-recent-refresh { border: 1px solid #d6dae1; border-radius: 8px; background: #fff; color: #495363; padding: 6px 10px; font-size: 12px; }
+#encar-recent-root .encar-recent-period,
+#encar-recent-root .encar-recent-notice { margin: 0 24px 8px; color: #737986; font-size: 12px; }
+#encar-recent-root .encar-recent-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 10px 24px 24px; }
+#encar-recent-root .encar-recent-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #e2e5eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #20232b;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+#encar-recent-root .encar-recent-card:hover { border-color: #ef9aa3; box-shadow: 0 3px 12px #0001; }
+#encar-recent-root .encar-recent-card-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+#encar-recent-root .encar-recent-card-link:focus-visible { outline-offset: -3px; }
+#encar-recent-root .encar-recent-photo {
+  position: relative;
+  aspect-ratio: 5 / 3;
+  background: #e9ebef;
+  overflow: hidden;
+}
+#encar-recent-root .encar-recent-photo-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #7d8490;
+  font-size: 13px;
+}
+#encar-recent-root .encar-recent-photo img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#encar-recent-root .encar-recent-photo img[hidden] { display: none; }
+#encar-recent-root .encar-recent-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px 96px 17px 18px;
+  flex: 1;
+  min-height: 136px;
+}
+#encar-recent-root .encar-recent-model { font-size: 17px; line-height: 1.45; color: #20232b; font-weight: 750; }
+#encar-recent-root .encar-recent-specs { color: #737986; font-size: 12px; }
+#encar-recent-root .encar-recent-price { margin-top: 3px; color: #20232b; font-size: 19px; font-weight: 750; }
+#encar-recent-root .encar-recent-date { color: #737986; font-size: 11px; }
+#encar-recent-root .encar-recent-score {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: #eef0f4;
+  color: #68717e;
+  line-height: 1.15;
+  cursor: help;
+}
+#encar-recent-root .encar-recent-score[data-state="ready"] {
+  color: #fff;
+  box-shadow: 0 3px 10px #0003;
+}
+#encar-recent-root .encar-recent-grade { font-size: 26px; font-weight: 800; }
+#encar-recent-root .encar-recent-points { margin-top: 2px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+#encar-recent-root .encar-recent-tooltip {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483001;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #41434c;
+  border-radius: 16px;
+  background: #22232b;
+  color: #f5f6fa;
+  box-shadow: 0 12px 40px #0005;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#encar-recent-root .encar-recent-tooltip[hidden] { display: none; }
+#encar-recent-root .encar-recent-tooltip::backdrop { background: transparent; pointer-events: none; }
+#encar-recent-root .encar-recent-tooltip-title { display: block; font-size: 17px; font-weight: 750; }
+#encar-recent-root .encar-recent-tooltip-summary { margin-top: 6px; font-size: 21px; font-weight: 800; }
+#encar-recent-root .encar-recent-tooltip-section { margin-top: 12px; }
+#encar-recent-root .encar-recent-tooltip-row { display: flex; justify-content: space-between; gap: 16px; font-weight: 650; }
+#encar-recent-root .encar-recent-tooltip-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#encar-recent-root .encar-recent-tooltip-detail { margin-top: 3px; color: #a9c4dd; font-size: 13px; }
+#encar-recent-root .encar-recent-tooltip-note { margin-top: 10px; color: #c4c8d2; }
+#encar-recent-root .encar-recent-tooltip-penalty { margin-top: 14px; padding-top: 12px; border-top: 1px solid #48404a; color: #ff9292; font-weight: 650; }
+#encar-recent-root .encar-recent-empty { grid-column: 1 / -1; text-align: center; padding: 35px 15px; color: #737986; }
+#encar-recent-root .encar-recent-footer { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 24px; background: #fff; border-top: 1px solid #e4e6eb; }
+#encar-recent-root .encar-recent-status { color: #737986; font-size: 12px; }
+#encar-recent-root .encar-recent-more { flex-shrink: 0; border: 0; border-radius: 9px; background: #20232b; color: #fff; padding: 10px 16px; }
+@media (max-width: 600px) {
+  #encar-recent-root .encar-recent-launch { right: 12px; top: 70px; padding: 10px 14px; }
+  #encar-recent-root .encar-recent-results { grid-template-columns: minmax(0, 1fr); padding: 8px 16px 16px; }
+  #encar-recent-root .encar-recent-header { padding: 18px 16px; }
+  #encar-recent-root .encar-recent-toolbar { padding: 16px 16px 8px; }
+  #encar-recent-root .encar-recent-period,
+  #encar-recent-root .encar-recent-notice { margin-left: 16px; margin-right: 16px; }
+  #encar-recent-root .encar-recent-footer { flex-direction: column; align-items: stretch; padding: 12px 16px; gap: 8px; }
+}

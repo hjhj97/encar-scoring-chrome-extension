@@ -34,6 +34,20 @@
       ],
       "css": ["styles.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.encar.com/", "https://www.encar.com/?*", "https://www.encar.com/index.do*", "https://www.encar.com/index.html*",
+        "https://car.encar.com/", "https://car.encar.com/?*", "https://car.encar.com/index.do*", "https://car.encar.com/index.html*",
+        "https://fem.encar.com/", "https://fem.encar.com/?*", "https://fem.encar.com/index.do*", "https://fem.encar.com/index.html*"
+      ],
+      "js": [
+        "constants.js", "scoring/grade.js", "scoring/accident.js", "scoring/mileage.js",
+        "scoring/price.js", "scoring/inspection.js", "scoring/rental.js", "scoring/owner.js",
+        "scoring/calculator.js", "detail-parser.js", "recent-listings.js"
+      ],
+      "css": ["recent-listings.css"],
+      "run_at": "document_idle"
     }
   ],
   "action": {

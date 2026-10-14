@@ -146,11 +146,14 @@ const DetailParser = (() => {
   async function fetchCarData(carId, {
     withMarketPrices = true,
     withYearlyMarketData = withMarketPrices,
-    withDealerProfile = withMarketPrices
+    withDealerProfile = withMarketPrices,
+    vehicleData: suppliedVehicle,
+    request = fetchJson,
+    strict = false
   } = {}) {
     try {
       // 1. 기본 정보 (vehicleNo + 보험이력 노출 여부 확인)
-      const vehicleData = await fetchVehicle(carId);
+      const vehicleData = suppliedVehicle || await fetchVehicle(carId);
       const vehicleNo = vehicleData?.vehicleNo ?? '';
 
       // dummy(재등록) 매물은 URL의 carId와 실제 데이터 vehicleId가 다름
@@ -173,14 +176,14 @@ const DetailParser = (() => {
       // 6. 동급매물 시세 & 7. 연식별 시세 & 8. 딜러프로필 — 병렬 요청
       const [recordData, inspectionData, diagnosisData, optionList, marketPriceData, yearlyMarketData, dealerProfileData] = await Promise.all([
         (vehicleNo && recordViewable)
-          ? fetchJson(`${BASE}/record/vehicle/${actualId}/open?vehicleNo=${encodeURIComponent(vehicleNo)}`)
+          ? request(`${BASE}/record/vehicle/${actualId}/open?vehicleNo=${encodeURIComponent(vehicleNo)}`)
           : null,
-        fetchJson(`${BASE}/inspection/vehicle/${actualId}`),
-        fetchJson(`${BASE}/diagnosis/vehicle/${actualId}`),
-        fetchJson(`https://api.encar.com/v1/readside/vehicles/car/${actualId}/options/choice`),
+        request(`${BASE}/inspection/vehicle/${actualId}`),
+        request(`${BASE}/diagnosis/vehicle/${actualId}`),
+        request(`https://api.encar.com/v1/readside/vehicles/car/${actualId}/options/choice`),
         withMarketPrices ? fetchMarketPrices(vehicleData) : null,
-        withYearlyMarketData ? fetchYearlyMarketData(vehicleData) : null,
-        (withDealerProfile && _userId) ? fetchJson(`${BASE}/user/${_userId}`) : null
+        withYearlyMarketData ? fetchYearlyMarketData(vehicleData, { request, strict }) : null,
+        (withDealerProfile && _userId) ? request(`${BASE}/user/${_userId}`) : null
       ]);
 
       // originPrice = 기본가 + 실제 선택된 옵션가감의 합계
@@ -244,9 +247,22 @@ const DetailParser = (() => {
         dealerTotalSales
       };
     } catch (err) {
+      if (strict) throw err;
       console.warn('[EncarScore] fetchCarData 실패:', carId, err);
       return null;
     }
+  }
+
+  /** 홈 카드 채점: 기본 상세 응답을 재사용하고 딜러/툴팁/판매완료 조회는 생략한다. */
+  function fetchListingScoreData(vehicleData, request) {
+    if (!/^\d+$/.test(String(vehicleData?.vehicleId)) || !vehicleData?.category ||
+        !vehicleData?.spec || !vehicleData?.advertisement || typeof request !== 'function') {
+      return Promise.reject(new Error('채점용 차량 정보를 확인할 수 없습니다.'));
+    }
+    return fetchCarData(vehicleData.vehicleId, {
+      vehicleData, request, strict: true,
+      withMarketPrices: false, withYearlyMarketData: true, withDealerProfile: false
+    });
   }
 
   /**
@@ -699,7 +715,7 @@ const DetailParser = (() => {
    * 같은 ModelGroup + Model + 파워트레인 트림 클러스터의 판매 중 매물을 조회한 뒤
    * 출고 후 경과 연수별 평균 판매가격과 매물 수를 집계한다.
    * ────────────────────────────────────────────── */
-  function fetchYearlyMarketData(vehicleData) {
+  function fetchYearlyMarketData(vehicleData, { request = fetchJson, strict = false } = {}) {
     const modelGroup = vehicleData?.category?.modelGroupName;
     const modelName = vehicleData?.category?.modelName;
     const gradeName = vehicleData?.category?.gradeName;
@@ -727,7 +743,8 @@ const DetailParser = (() => {
         if (canFilterDetailOnServer) q += `_.BadgeDetail.${encodeURIComponent(gradeDetailName)}.`;
         q += ')';
         const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C0%7C500&count=true`;
-        const data = await fetchJson(url);
+        const data = await request(url);
+        if (strict && !Array.isArray(data?.SearchResults)) throw new Error('연식별 시세 응답을 확인할 수 없습니다.');
         if (!data?.SearchResults?.length) return null;
 
         const currentYear = new Date().getFullYear();
@@ -790,6 +807,7 @@ const DetailParser = (() => {
         console.log(`[EncarScore] 연식별 시세: ${modelName || modelGroup} ${trimInfo}, ${points.length}개 연식, ${result.listedCount}대 집계`);
         return result;
       } catch (err) {
+        if (strict) throw err;
         console.warn('[EncarScore] 연식별 시세 조회 실패:', err);
         return null;
       }
@@ -799,7 +817,7 @@ const DetailParser = (() => {
     // 실패(null)를 캐시하면 같은 모델의 다른 매물도 모두 가격 데이터 없이 채점되므로 다음 조회에서 다시 시도
     promise.then(data => {
       if (!data) yearlyMarketDataCache.delete(cacheKey);
-    });
+    }, () => yearlyMarketDataCache.delete(cacheKey));
     return promise;
   }
 
@@ -991,6 +1009,7 @@ const DetailParser = (() => {
 
   return {
     fetchDetailData,
+    fetchListingScoreData,
     fetchTooltipExtras,
     fetchSoldOutPriceData,
     fetchSoldOutYearlyData,
