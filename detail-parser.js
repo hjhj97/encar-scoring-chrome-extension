@@ -227,6 +227,7 @@ const DetailParser = (() => {
         modelGroupName: vehicleData?.category?.modelGroupName ?? '', // 감가곡선 조회 단위
         modelName: vehicleData?.category?.modelName ?? '',
         gradeName: vehicleData?.category?.gradeName ?? '',
+        gradeDetailName: vehicleData?.category?.gradeDetailName ?? '',
         year,       // API 기반 연식 (DOM 파싱보다 신뢰도 높음)
         month,      // API 기반 출고월 (1~12, 없으면 0)
         mileage: vehicleData?.spec?.mileage ?? 0,   // API 기반 주행거리
@@ -749,6 +750,8 @@ const DetailParser = (() => {
 
         const currentYear = new Date().getFullYear();
         const groups = new Map();
+        // 연식별 평균으로는 주행거리 분포를 복원할 수 없다. 비교에 필요한 값만 캐시에 남긴다.
+        const samples = [];
         const validItems = data.SearchResults.filter(item =>
           typeof item.Price === 'number' &&
           item.Price > 0 &&
@@ -772,6 +775,13 @@ const DetailParser = (() => {
           const year = parseInt(registeredYearMatch?.[0] || formYearMatch?.[0] || '0', 10);
           if (year < 1980 || year > currentYear) continue;
 
+          const month = Number(String(item.Year).slice(4, 6));
+          if (registeredYearMatch) samples.push({
+            year, month: month >= 1 && month <= 12 ? month : null,
+            price: item.Price,
+            mileage: Number.isFinite(item.Mileage) && item.Mileage >= 0 ? item.Mileage : null,
+            id: /^\d+$/.test(String(item.Id)) ? String(item.Id) : null
+          });
           const age = currentYear - year;
           const group = groups.get(age) || { age, year, count: 0, priceTotal: 0 };
           group.count++;
@@ -797,6 +807,7 @@ const DetailParser = (() => {
           gradeName: gradeName || '',
           gradeDetailName: hasValidGradeDetail ? gradeDetailName : '',
           trimCluster: targetPowertrain || '',
+          samples,
           points,
           listedCount: points.reduce((sum, point) => sum + point.count, 0),
           sourceCount,
