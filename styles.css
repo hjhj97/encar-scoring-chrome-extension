@@ -671,6 +671,12 @@
   white-space: nowrap;
 }
 
+.encar-depreciation-warning {
+  color: #FFD54F;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .encar-depreciation-forecast {
   cursor: help;
   font-size: 11px;

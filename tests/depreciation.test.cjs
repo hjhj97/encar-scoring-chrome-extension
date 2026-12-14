@@ -90,10 +90,19 @@ test('상담가·이상치 5%에도 추정이 크게 흔들리지 않음', () =>
   }
 });
 
+test('감가 예측은 유효 표본 49대에서 보류하고 50대부터 계산한다', () => {
+  const D = load();
+  const samples = synthetic({ n: 50, groups: 5 });
+  const rare = samples.slice(0, 4).map(row => ({ ...row, group: '희소 트림' }));
+  const below = [...samples.slice(0, 49), ...rare];
+  assert.equal(D.fitCurve(below), null);
+  assert.equal(D.insufficiencyReason(below), '표본 부족 (49대, 최소 50대)');
+  assert.equal(D.insufficiencyReason(samples), null);
+  assert.equal(D.fitCurve(samples).sampleCount, 50);
+});
+
 test('표본·연식 범위가 부족하면 추정하지 않음', () => {
   const D = load();
-  assert.equal(D.fitCurve(synthetic({ n: 100 })), null);
-  assert.match(D.insufficiencyReason(synthetic({ n: 100 })), /표본 부족 \(100대, 최소 150대\)/);
   const narrow = synthetic({ seed: 4 }).map(row => ({ ...row, age: 3 + (row.age % 2) }));
   assert.equal(D.fitCurve(narrow), null);
   assert.match(D.insufficiencyReason(narrow), /연식 범위 부족/);
@@ -282,6 +291,7 @@ async function renderDepreciation({ fetchResult, fetchError, modelGroupName = '�
   const text = selector => elements[selector]?.textContent || '';
   return {
     level: text('[data-encar-depreciation-level]'),
+    warning: text('[data-encar-depreciation-warning]'),
     forecast: text('[data-encar-depreciation-forecast]'),
     title: elements['[data-encar-depreciation-forecast]']?.title || '',
     levelClass: elements['[data-encar-depreciation-level]']?.className || '',
@@ -289,6 +299,19 @@ async function renderDepreciation({ fetchResult, fetchError, modelGroupName = '�
     clipboard: context.clipboardExtras.depreciation || ''
   };
 }
+
+test('툴팁과 복사 내용은 예측을 유지하면서 유효 표본 50~79대에만 오차를 경고한다', async () => {
+  const D = load();
+  for (const n of [50, 79, 80]) {
+    const curve = D.fitCurve(synthetic({ n, groups: 5 }));
+    const view = await renderDepreciation({ fetchResult: { curve } });
+    assert.match(view.forecast, /1년 후 예상가/);
+    assert.equal(view.warning, n < 80 ? `표본 ${n}대 · 오차 주의` : '');
+    for (const text of [view.title, view.clipboard]) {
+      assert.equal(text.includes('오차가 클 수 있습니다'), n < 80);
+    }
+  }
+});
 
 test('툴팁: 감가 막대 아래에 1년 예상 감가액·예상가 표시, 근거와 복사 내용 유지', async () => {
   const D = load();
@@ -317,9 +340,10 @@ test('툴팁: 감가 막대 아래에 1년 예상 감가액·예상가 표시, �
   assert.match(noOrigin.bar, /신차가 정보 없음 · 비율 표시 불가/);
   assert.doesNotMatch(noOrigin.bar, /data-depreciation-part/);
 
-  const insufficient = await renderDepreciation({ fetchResult: { curve: null, reason: '표본 부족 (98대, 최소 150대)' } });
+  const insufficient = await renderDepreciation({ fetchResult: { curve: null, reason: '표본 부족 (49대, 최소 50대)' } });
   assert.equal(insufficient.level, '추정 불가');
-  assert.equal(insufficient.forecast, '표본 부족 (98대, 최소 150대)');
+  assert.equal(insufficient.forecast, '표본 부족 (49대, 최소 50대)');
+  assert.equal(insufficient.warning, '');
   assert.match(insufficient.levelClass, /--none/);
   assert.match(insufficient.bar, /data-depreciation-part="retained"/);
   assert.match(insufficient.bar, /data-depreciation-part="past"/);

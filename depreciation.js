@@ -24,8 +24,9 @@ const EncarDepreciation = (() => {
   const SEARCH_PAGE_SIZE = 500;
   // 최근 수정순 2,000대(요청 4회). 중복 광고(약 30%)를 빼면 1,300대 안팎이 남고 전체 표본 곡선과 1%p 안팎으로 일치
   const SEARCH_MAX_ROWS = 2000;
-  // 표본 150대에서 전체 표본 곡선 대비 오차 중앙값 1~3%p. 500대 미만이면 부트스트랩 범위를 함께 제공한다.
-  const MIN_SAMPLE_COUNT = 150;
+  // 매물이 적은 세대·트림을 제외한 뒤 남은 모델 그룹의 유효 표본 수를 기준으로 한다.
+  const MIN_SAMPLE_COUNT = 50;
+  const SAMPLE_WARNING_BELOW = 80;
   const MIN_GROUP_COUNT = 5;
   const MIN_AGE_SPAN = 4;
   const SMOOTHING = 30;
@@ -204,6 +205,14 @@ const EncarDepreciation = (() => {
     if (samples.length < MIN_SAMPLE_COUNT) return `표본 부족 (${samples.length.toLocaleString()}대, 최소 ${MIN_SAMPLE_COUNT}대)`;
     if (maxAge - minAge < MIN_AGE_SPAN) return `연식 범위 부족 (${minAge.toFixed(1)}~${maxAge.toFixed(1)}년)`;
     return null;
+  }
+
+  /** 표본 경고는 재추정한 횟수와 관계없이 원본 회귀에 사용한 매물 수로 판단한다. */
+  function sampleWarning(curve) {
+    const count = curve?.sampleCount;
+    return count >= MIN_SAMPLE_COUNT && count < SAMPLE_WARNING_BELOW
+      ? `감가 예측 표본이 ${count}대로 적어 오차가 클 수 있습니다.`
+      : '';
   }
 
   /**
@@ -487,6 +496,7 @@ const EncarDepreciation = (() => {
     parseListing,
     fitCurve,
     insufficiencyReason,
+    sampleWarning,
     bootstrapCurves,
     rateLevel,
     estimate,

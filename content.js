@@ -1043,7 +1043,7 @@
       ${yearlyMarketDetail}
       ${canShowDepreciation ? `<section class="encar-depreciation">
         <div class="encar-tooltip-row">
-          <span>📉 감가 현황</span>
+          <span>📉 감가 현황 <small class="encar-depreciation-warning" data-encar-depreciation-warning></small></span>
           <span class="encar-depreciation-level" data-encar-depreciation-level></span>
         </div>
         <div data-encar-depreciation-bar>${createDepreciationBar(originPrice, price)}</div>
@@ -1335,6 +1335,7 @@
       depreciationLoadStarted = true;
       const levelEl = tooltip.querySelector('[data-encar-depreciation-level]');
       const forecastEl = tooltip.querySelector('[data-encar-depreciation-forecast]');
+      const warningEl = tooltip.querySelector('[data-encar-depreciation-warning]');
       const barEl = tooltip.querySelector('[data-encar-depreciation-bar]');
       if (!levelEl || !forecastEl) return;
       // 예측이 없어도 확인된 현재 가치·누적 감가 막대는 남겨 둔다.
@@ -1344,6 +1345,7 @@
         forecastEl.className = 'encar-depreciation-forecast';
         forecastEl.textContent = detail;
         forecastEl.title = '';
+        if (warningEl) warningEl.textContent = '';
         if (barEl) barEl.innerHTML = createDepreciationBar(originPrice, price);
       };
       if (!fullData.modelGroupName) {
@@ -1365,6 +1367,11 @@
           return;
         }
         const result = EncarDepreciation.estimate(curve, { age: carAgeYears, price, originPrice });
+        const warning = EncarDepreciation.sampleWarning(curve);
+        if (warningEl) {
+          warningEl.textContent = warning ? `표본 ${curve.sampleCount}대 · 오차 주의` : '';
+          warningEl.title = warning;
+        }
         // 1년 후 예상가 = 현재가 - 예상 하락액. 표시값끼리 더하면 현재가가 되도록 하락액을 먼저 반올림한다.
         const yearLoss = Math.round(result.yearLoss);
         const forecastText = `1년 후 예상가 ${(price - yearLoss).toLocaleString()}만원 (-${yearLoss.toLocaleString()}만원${result.originRate !== null ? `, 신차가 대비 ${percent(result.originRate)}` : ''})`;
@@ -1394,7 +1401,8 @@
           `${fullData.modelGroupName} 매물 ${curve.sampleCount.toLocaleString()}대 회귀`,
           `1만km당 -${percent(result.mileageRatePer10k)}`,
           `모델 평균 연 ${Math.round(result.kmPerYear * 10000).toLocaleString()}km 주행 가정`,
-          ...(result.extrapolated ? ['표본 연식 범위 밖 추정'] : [])
+          ...(result.extrapolated ? ['표본 연식 범위 밖 추정'] : []),
+          ...(warning ? [warning] : [])
         ].join(' · ');
         forecastEl.textContent += ' ⓘ';
         forecastEl.title = `${forecastText}\n출고 ${carAgeYears.toFixed(1)}년 · ${depreciationTotalText}\n${rateText}\n${basisText}\n\n` + '1년 후 예상가 = 현재가 - 1년간 예상 하락액. 신차가 대비 = 하락액 ÷ 신차가(옵션 포함), 현재가 대비 = 연식 감가(경과연수에 따른 하락) + 주행 감가(모델 평균만큼 1년 더 주행할 때의 하락).' +
