@@ -1192,21 +1192,41 @@
     if (tooltipExtrasLoaded) updateDealerClipboard();
 
     // 배지 클릭 시 액션 메뉴 표시
+    badge.tabIndex = 0;
+    badge.role = 'button';
+    badge.ariaLabel = `${scoreResult.grade}등급 ${scoreResult.total}점, 매물 메뉴 열기`;
+    badge.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      badge.click();
+    });
     badge.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
 
-      // 이미 열린 메뉴가 있으면 닫기
-      const existing = document.querySelector('.encar-action-menu');
-      if (existing) { existing.remove(); return; }
+      if (tooltip.isConnected) closeTooltip();
+      const existing = document.querySelector('.encar-action-menu:popover-open');
+      if (existing) {
+        const sameBadge = existing.dataset.carId === badge.dataset.carId;
+        existing.hidePopover();
+        if (sameBadge) return;
+      }
 
       const menu = document.createElement('div');
       menu.className = 'encar-action-menu';
+      menu.popover = 'auto';
+      menu.dataset.carId = badge.dataset.carId || '';
       menu.innerHTML = `
+        <button class="encar-action-btn" data-action="analysis">📊 상세 정보 분석</button>
         <button class="encar-action-btn" data-action="copy">📋 클립보드 복사</button>
         <button class="encar-action-btn" data-action="ai">🤖 AI 분석</button>
       `;
+      menu.addEventListener('toggle', event => {
+        if (event.newState === 'closed') menu.remove();
+      });
       document.body.appendChild(menu);
+      menu.showPopover?.();
 
       // 메뉴 위치 (배지 위쪽, 오른쪽 정렬)
       const rect = badge.getBoundingClientRect();
@@ -1215,9 +1235,18 @@
       let top = rect.top - mH - 8;
       let left = rect.right - mW;
       if (top < 10) top = rect.bottom + 8;
-      if (left < 10) left = 10;
+      top = Math.max(10, Math.min(top, window.innerHeight - mH - 10));
+      left = Math.max(10, Math.min(left, window.innerWidth - mW - 10));
       menu.style.top = `${top}px`;
       menu.style.left = `${left}px`;
+
+      const analyze = menu.querySelector('[data-action="analysis"]');
+      analyze.focus?.({ preventScroll: true });
+      analyze.addEventListener('click', event => {
+        event.stopPropagation();
+        menu.remove();
+        EncarAnalysis.open(badge, fullData, brandModel, carAgeYears);
+      });
 
       menu.querySelector('[data-action="copy"]').addEventListener('click', (e2) => {
         e2.stopPropagation();
@@ -1234,14 +1263,6 @@
         menu.remove();
         showAIModal(carId, clipboardText);
       });
-
-      const closeMenu = (e2) => {
-        if (!menu.contains(e2.target)) {
-          menu.remove();
-          document.removeEventListener('click', closeMenu);
-        }
-      };
-      setTimeout(() => document.addEventListener('click', closeMenu), 0);
     });
     badge.style.cursor = 'pointer';
 
@@ -1271,19 +1292,25 @@
       const tooltipHeight = tooltip.offsetHeight;
       const tooltipWidth = tooltip.offsetWidth;
 
-      // 뱃지 상단에 위치하도록 계산
-      let top = rect.top - tooltipHeight - 8;
-      // 뱃지 우측에 맞춰서 표시 (패딩 고려)
+      // 툴팁이 배지를 덮으면 클릭이 가로막힌다. 위·아래가 좁으면 옆으로 배치한다.
+      const above = rect.top - 20;
+      const below = window.innerHeight - rect.bottom - 20;
       let left = rect.right - tooltipWidth + 12;
-
-      // 만약 위쪽이 브라우저 화면 밖으로 나간다면 뱃지 아래로 띄움
-      if (top < 10) {
+      let top;
+      if (tooltipHeight <= above) {
+        top = rect.top - tooltipHeight - 8;
+      } else if (tooltipHeight <= below) {
         top = rect.bottom + 8;
+      } else if (rect.left >= tooltipWidth + 20 || window.innerWidth - rect.right >= tooltipWidth + 20) {
+        left = rect.left >= tooltipWidth + 20 ? rect.left - tooltipWidth - 8 : rect.right + 8;
+        top = Math.max(12, Math.min(rect.top, window.innerHeight - tooltipHeight - 12));
+      } else {
+        // 좁은 화면은 공간이 더 큰 쪽만 사용하고 내용은 툴팁 안에서 스크롤한다.
+        tooltip.style.maxHeight = `${Math.max(1, above, below)}px`;
+        top = above >= below ? 12 : rect.bottom + 8;
       }
 
-      // 만약 왼쪽이 브라우저 화면 밖으로 나간다면 강제 조정
       left = Math.max(12, Math.min(left, window.innerWidth - tooltipWidth - 12));
-      top = Math.max(12, Math.min(top, window.innerHeight - tooltipHeight - 12));
 
       tooltip.style.top = `${top}px`;
       tooltip.style.left = `${left}px`;
@@ -1517,6 +1544,7 @@
     tooltip.addEventListener('mouseenter', () => clearTimeout(closeTooltipTimer));
     tooltip.addEventListener('mouseleave', scheduleTooltipClose);
     badge.addEventListener('mouseenter', () => {
+      if (document.querySelector('.encar-action-menu:popover-open')) return;
       clearTimeout(closeTooltipTimer);
       document.body.appendChild(tooltip);
       tooltip.style.visibility = 'hidden';

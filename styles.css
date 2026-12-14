@@ -324,6 +324,11 @@
 /* ---- 액션 메뉴 (배지 클릭 시) ---- */
 .encar-action-menu {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-height: calc(100dvh - 20px);
+  box-sizing: border-box;
   z-index: 1000001;
   display: flex;
   flex-direction: column;
@@ -355,7 +360,17 @@
   transition: background 0.15s;
 }
 
-.encar-action-btn:hover {
+.encar-action-menu:not(:popover-open) {
+  display: none;
+}
+
+.encar-action-btn[data-action="analysis"] {
+  color: #69e5c1;
+  font-weight: 700;
+}
+
+.encar-action-btn:hover,
+.encar-action-btn:focus-visible {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }

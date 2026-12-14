@@ -29,10 +29,11 @@
         "scoring/calculator.js",
         "detail-parser.js",
         "depreciation.js",
+        "analysis-dialog.js",
         "owner-history.js",
         "content.js"
       ],
-      "css": ["styles.css"],
+      "css": ["styles.css", "analysis-dialog.css"],
       "run_at": "document_idle"
     },
     {

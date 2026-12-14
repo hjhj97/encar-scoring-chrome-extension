@@ -342,6 +342,42 @@ const EncarDepreciation = (() => {
     return sortedValues[lower] + (sortedValues[upper] - sortedValues[lower]) * (position - lower);
   }
 
+  // 현재 호가를 기준으로 실제 통과하는 연식 구간을 적분한다. 주행량은 만 km 단위.
+  function project(curve, age, years, kmPerYear = curve.typicalKmPerYear) {
+    const ageStep = curveLogValue(curve, age + years) - curveLogValue(curve, age);
+    const mileageStep = curve.mileageCoef * kmPerYear * years;
+    return {
+      totalRate: 1 - Math.exp(ageStep + mileageStep),
+      ageRate: 1 - Math.exp(ageStep),
+      mileageRate: 1 - Math.exp(mileageStep)
+    };
+  }
+
+  function projectionRange(curve, age, years, kmPerYear) {
+    if (!curve.bootstrap?.length) return null;
+    const rates = curve.bootstrap.map(sample => project(sample, age, years, kmPerYear).totalRate)
+      .sort((a, b) => a - b);
+    return [quantile(rates, 0.05), quantile(rates, 0.95)];
+  }
+
+  /** 상세 분석은 관측 차령을 넘는 장기 전망을 숨긴다. */
+  function forecast(curve, { age, price, years, annualKm }) {
+    if (!curve || !Number.isFinite(price) || price <= 0 || price >= 9999 ||
+        !Number.isFinite(age) || age < 0 || age < curve.minAge ||
+        !Number.isInteger(years) || years < 1 || years > 5 || age + years > curve.maxAge ||
+        !Number.isFinite(annualKm) || annualKm < 0) return null;
+    const km = annualKm / 10000;
+    const { totalRate, ageRate } = project(curve, age, years, km);
+    const loss = Math.round(price * totalRate);
+    const ageLoss = Math.round(price * ageRate);
+    return {
+      price: price - loss, loss, monthly: loss / (12 * years),
+      // 연식에 의한 하락을 먼저 적용하고 그 잔액에 주행 감가를 적용한다.
+      ageLoss, mileageLoss: loss - ageLoss,
+      range: projectionRange(curve, age, years, km)?.map(rate => Math.round(price * rate)) ?? null
+    };
+  }
+
   /**
    * 현재 차량의 1년 뒤 감가를 추정한다.
    * 연식 효과는 곡선 기울기, 주행 효과는 모델 그룹의 전형적 연간 주행거리로 계산한다.
@@ -352,27 +388,21 @@ const EncarDepreciation = (() => {
    */
   function estimate(curve, { age, price = 0, originPrice = 0 }) {
     if (!curve || !Number.isFinite(age) || age < 0) return null;
-    const yearRate = sample => 1 - Math.exp(
-      curveLogValue(sample, age + 1) - curveLogValue(sample, age) + sample.mileageCoef * sample.typicalKmPerYear
-    );
     const kmPerYear = curve.typicalKmPerYear;
-    const ageStep = curveLogValue(curve, age + 1) - curveLogValue(curve, age);
-    const mileageStep = curve.mileageCoef * kmPerYear;
-    const totalRate = 1 - Math.exp(ageStep + mileageStep);
+    const { totalRate, ageRate, mileageRate } = project(curve, age, 1);
     // 신차가 대비 연 감가 = 1년 후 예상 하락액 ÷ 신차가 = 현재가 대비 감가율 × (현재가 ÷ 신차가)
     const priceToOrigin = price > 0 && originPrice > 0 ? price / originPrice : null;
     const originRate = priceToOrigin !== null ? totalRate * priceToOrigin : null;
     // 표본이 적은 모델 그룹은 부트스트랩 곡선들의 5~95% 범위를 함께 제공한다.
-    const rates = Array.isArray(curve.bootstrap) ? curve.bootstrap.map(yearRate).sort((a, b) => a - b) : [];
-    const rateRange = rates.length > 0 ? [quantile(rates, 0.05), quantile(rates, 0.95)] : null;
+    const rateRange = projectionRange(curve, age, 1);
     return {
       totalRate,
       originRate,
       level: originRate !== null ? rateLevel(originRate) : null,
       rateRange,
       originRateRange: rateRange && priceToOrigin !== null ? rateRange.map(rate => rate * priceToOrigin) : null,
-      ageRate: 1 - Math.exp(ageStep),
-      mileageRate: 1 - Math.exp(mileageStep),
+      ageRate,
+      mileageRate,
       kmPerYear,
       yearLoss: price > 0 ? price * totalRate : 0,
       mileageRatePer10k: 1 - Math.exp(curve.mileageCoef),
@@ -500,6 +530,8 @@ const EncarDepreciation = (() => {
     bootstrapCurves,
     rateLevel,
     estimate,
+    project,
+    forecast,
     fitLevelToPoints,
     fetchCurve
   };
