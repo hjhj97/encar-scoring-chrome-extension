@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../detail-parser.js'), 'utf8');
+const source = ['constants.js', 'detail-parser.js']
+  .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
 
 function load(fetch) {
   const context = vm.createContext({

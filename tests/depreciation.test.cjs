@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '../depreciation.js'), 'utf8');
+const source = ['constants.js', 'depreciation.js']
+  .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
 const contentSource = fs.readFileSync(path.join(__dirname, '../content.js'), 'utf8');
 const barSource = contentSource.slice(
   contentSource.indexOf('  function createDepreciationBar('),
@@ -158,7 +159,7 @@ test('차트 곡선 수준을 연식별 평균가에 맞춤', () => {
   assert.equal(D.fitLevelToPoints(curve, [], shift), null);
 });
 
-test('모델 그룹 조회: 최대 4회 요청, 캐시 재사용, 마침표 모델 그룹 거부', async () => {
+test('모델 그룹 조회: 400건씩 최대 2,000건, 캐시 재사용, 마침표 모델 그룹 거부', async () => {
   const rows = synthetic({ n: 2000, seed: 7 }).map((row, i) => {
     const year = 2026 - Math.floor(row.age);
     return { Model: '모델', Badge: row.group, Year: year * 100 + 1 + (i % 12), Mileage: row.km * 10000,
@@ -169,8 +170,9 @@ test('모델 그룹 조회: 최대 4회 요청, 캐시 재사용, 마침표 모�
   const D = load({
     fetch: async url => {
       urls.push(url);
-      const offset = Number(decodeURIComponent(url).match(/\|ModifiedDate\|(\d+)\|/)[1]);
-      return { ok: true, json: async () => ({ Count: 5000, SearchResults: rows.slice(offset, offset + 500) }) };
+      const [, , offset, size] = new URL(url).searchParams.get('sr').split('|').map(Number);
+      if (size > 400) return { ok: true, json: async () => ({ Count: 0, SearchResults: [] }) };
+      return { ok: true, json: async () => ({ Count: 5000, SearchResults: rows.slice(offset, offset + size) }) };
     },
     chrome: { storage: { local: {
       get: async keys => Object.fromEntries(keys.filter(key => key in stored).map(key => [key, stored[key]])),
@@ -181,15 +183,17 @@ test('모델 그룹 조회: 최대 4회 요청, 캐시 재사용, 마침표 모�
   assert.ok(first.curve);
   // 표본 500대 이상이면 부트스트랩 범위를 만들지 않는다.
   assert.equal(first.curve.bootstrap, undefined);
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 5);
+  assert.deepEqual(urls.map(url => new URL(url).searchParams.get('sr')),
+    [0, 400, 800, 1200, 1600].map(offset => `|ModifiedDate|${offset}|400`));
   assert.ok(urls[0].includes(encodeURIComponent('테스트')));
   await D.fetchCurve('테스트');
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 5);
   assert.ok(Object.keys(stored).some(key => key.includes('테스트')));
 
   const blocked = await D.fetchCurve('3.0 그룹');
   assert.equal(blocked.curve, null);
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 5);
 });
 
 test('연식별 차트: 추정 곡선·현재 차량 점 렌더링, NaN 없음', () => {
@@ -230,7 +234,7 @@ test('표본 500대 미만: 부트스트랩 90% 범위 제공, 같은 표본이�
     } } }
   });
   const { curve } = await D.fetchCurve('소형');
-  assert.equal(urls.length, 1); // 500대 미만이면 한 번만 요청
+  assert.equal(urls.length, 1); // 250대는 첫 페이지에서 완료
   assert.ok(curve.sampleCount < 500);
   assert.ok(curve.bootstrap.length >= 30);
   assert.ok(Object.values(stored)[0].curve.bootstrap.length >= 30);

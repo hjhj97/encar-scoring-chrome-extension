@@ -99,12 +99,14 @@ async function fetchTradeActivity(carId) {
     // 연식 제한 없이 같은 모델 세대 후보를 받고 정확한 트림과 중복 광고를 필터링한다.
     if (!c.modelGroupName || /[.\r\n]/.test(c.modelGroupName)) throw new Error('검색 모델 그룹 확인 불가');
     const modelFilter = /[.\r\n]/.test(c.modelName) ? '' : `_.Model.${c.modelName}.`;
-    const q = `(And.Hidden.N._.ModelGroup.${c.modelGroupName}.${modelFilter})`;
+    const q = `(And.Hidden.N._.ServiceCopyCar.ORIGINAL._.ModelGroup.${c.modelGroupName}.${modelFilter})`;
     const ids = new Set();
+    const maxRows = 5000;
     let total = Infinity, loaded = 0;
-    for (let offset = 0; offset < total && offset < 5000; offset += 500) {
+    for (let offset = 0; offset < total && offset < maxRows; offset += ENCAR_SEARCH_PAGE_SIZE) {
+      const pageSize = Math.min(ENCAR_SEARCH_PAGE_SIZE, maxRows - offset);
       const url = new URL('https://api.encar.com/search/car/list/general');
-      Object.entries({q, sr: `|ModifiedDate|${offset}|500`, count: 'true'})
+      Object.entries({q, sr: `|ModifiedDate|${offset}|${pageSize}`, count: 'true'})
         .forEach(([name, value]) => url.searchParams.set(name, value));
       const data = await activityFetch(url);
       if (!Number.isFinite(data.Count) || !Array.isArray(data.SearchResults)) throw new Error('현재 매물 응답 오류');

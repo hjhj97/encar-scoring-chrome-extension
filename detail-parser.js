@@ -554,7 +554,7 @@ const DetailParser = (() => {
         (gradeName && !canFilterGradeOnServer) ||
         (hasValidDetail && !canFilterDetailOnServer)
       );
-      let q = `(And.Hidden.N._.ModelGroup.${encodeURIComponent(modelGroup)}.`;
+      let q = `(And.Hidden.N._.ServiceCopyCar.ORIGINAL._.ModelGroup.${encodeURIComponent(modelGroup)}.`;
       if (modelName) q += `_.Model.${encodeURIComponent(modelName)}.`;
       // 30e처럼 파워트레인 코드가 있으면 M 스포츠/xLine 등 하위 명칭을 함께 모으기 위해
       // Badge 조건은 서버 쿼리에서 빼고 아래 클라이언트 필터에서 코드가 같은지 검사한다.
@@ -563,7 +563,7 @@ const DetailParser = (() => {
       if (canFilterDetailOnServer) q += `_.BadgeDetail.${encodeURIComponent(gradeDetailName)}.`;
       q += `_.Year.range(${yearStart}..${yearEnd}).)`;
 
-      const resultLimit = (targetPowertrain || hasOmittedTrimFilter) ? 500 : 100;
+      const resultLimit = (targetPowertrain || hasOmittedTrimFilter) ? ENCAR_SEARCH_PAGE_SIZE : 100;
       const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C0%7C${resultLimit}&count=true`;
       const data = await fetchJson(url);
 
@@ -736,14 +736,14 @@ const DetailParser = (() => {
       try {
         // 파워트레인 코드가 있으면 30e M 스포츠/30e M 스포츠 프로처럼 같은 코드의
         // 하위 트림을 함께 수집하고, 실제 클러스터 판정은 응답 데이터에서 다시 수행한다.
-        let q = `(And.Hidden.N._.ModelGroup.${encodeURIComponent(modelGroup)}.`;
+        let q = `(And.Hidden.N._.ServiceCopyCar.ORIGINAL._.ModelGroup.${encodeURIComponent(modelGroup)}.`;
         if (modelName) q += `_.Model.${encodeURIComponent(modelName)}.`;
         // 마침표가 들어간 트림은 검색 DSL에서 400을 만들기 때문에 서버 조건에서는 제외한다.
         // 아래 validItems 필터가 원래 Badge/BadgeDetail과 정확히 일치하는 매물만 남긴다.
         if (canFilterGradeOnServer) q += `_.Badge.${encodeURIComponent(gradeName)}.`;
         if (canFilterDetailOnServer) q += `_.BadgeDetail.${encodeURIComponent(gradeDetailName)}.`;
         q += ')';
-        const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C0%7C500&count=true`;
+        const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C0%7C${ENCAR_SEARCH_PAGE_SIZE}&count=true`;
         const data = await request(url);
         if (strict && !Array.isArray(data?.SearchResults)) throw new Error('연식별 시세 응답을 확인할 수 없습니다.');
         if (!data?.SearchResults?.length) return null;

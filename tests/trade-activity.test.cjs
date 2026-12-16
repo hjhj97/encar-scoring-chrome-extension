@@ -2,7 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../background.js'), 'utf8');
+const path = require('node:path');
+const source = ['constants.js', 'background.js']
+  .map(file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).join('\n');
 
 function setup({ sold = 12, total = sold, wrongFilter = false, fail = false, distinctPages = false, failFirst = 0, failStatus = 503, restrictedYears = false, soldDates = null } = {}) {
   let calls = 0;
@@ -62,6 +64,7 @@ test('연식에 관계없이 동일 모델·트림 집계, 중복 제외 및 연
   assert.match(result.scope, /전체 연식/);
   const search = env.requestedUrls.find(url => url.pathname.includes('/search/'));
   assert.doesNotMatch(search.searchParams.get('q'), /Year\./);
+  assert.equal(search.searchParams.get('sr'), '|ModifiedDate|0|400');
   env.category.yearMonth = '202101';
   await env.run();
   assert.equal(env.calls(), 5); // 상세 + 조건 조회 + 전체 연식 조회 + 검색, 캐시 재사용 시 상세 1회만 추가

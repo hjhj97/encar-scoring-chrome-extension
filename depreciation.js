@@ -21,8 +21,7 @@ const EncarDepreciation = (() => {
   const SEGMENT_COUNT = AGE_EDGES.length - 1;
   const FEATURE_COUNT = SEGMENT_COUNT + 1; // 구간기울기 + 주행거리 계수
 
-  const SEARCH_PAGE_SIZE = 500;
-  // 최근 수정순 2,000대(요청 4회). 중복 광고(약 30%)를 빼면 1,300대 안팎이 남고 전체 표본 곡선과 1%p 안팎으로 일치
+  // 연식 비교와 별개로 회귀에는 모델 그룹에서 최근 수정한 매물을 최대 2,000대 사용한다.
   const SEARCH_MAX_ROWS = 2000;
   // 매물이 적은 세대·트림을 제외한 뒤 남은 모델 그룹의 유효 표본 수를 기준으로 한다.
   const MIN_SAMPLE_COUNT = 50;
@@ -50,7 +49,7 @@ const EncarDepreciation = (() => {
 
   const RETRY_DELAYS_MS = [1000, 2000, 4000];
 
-  const CACHE_VERSION = 2;
+  const CACHE_VERSION = 3;
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
   const curveCache = new Map();
 
@@ -474,18 +473,19 @@ const EncarDepreciation = (() => {
   }
 
   async function fetchListings(modelGroupName) {
-    const q = `(And.Hidden.N._.ModelGroup.${encodeURIComponent(modelGroupName)}.)`;
+    const q = `(And.Hidden.N._.ServiceCopyCar.ORIGINAL._.ModelGroup.${encodeURIComponent(modelGroupName)}.)`;
     const listings = [];
     const now = new Date();
-    for (let offset = 0; offset < SEARCH_MAX_ROWS; offset += SEARCH_PAGE_SIZE) {
-      const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C${offset}%7C${SEARCH_PAGE_SIZE}&count=true`;
+    for (let offset = 0; offset < SEARCH_MAX_ROWS; offset += ENCAR_SEARCH_PAGE_SIZE) {
+      const pageSize = Math.min(ENCAR_SEARCH_PAGE_SIZE, SEARCH_MAX_ROWS - offset);
+      const url = `https://api.encar.com/search/car/list/general?q=${q}&sr=%7CModifiedDate%7C${offset}%7C${pageSize}&count=true`;
       const data = await fetchJsonWithRetry(url);
       const rows = Array.isArray(data?.SearchResults) ? data.SearchResults : [];
       for (const row of rows) {
         const listing = parseListing(row, now);
         if (listing) listings.push(listing);
       }
-      if (rows.length < SEARCH_PAGE_SIZE || offset + SEARCH_PAGE_SIZE >= (data?.Count ?? 0)) break;
+      if (rows.length < pageSize || offset + pageSize >= (data?.Count ?? 0)) break;
     }
     return listings;
   }
